@@ -222,7 +222,10 @@ void splitSentences(const Doc *d, SentList *sl)
             if (isSentEnd(buf, i)) {
                 int j = i + 1;
                 /* 句末引号、右括号跟着句子走 */
-                while (j < len && (buf[j] == '"' || buf[j] == '\'' || buf[j] == ')')) j++;
+                while (j < len && (buf[j] == '"' || buf[j] == '\'' ||
+                                   buf[j] == ')')) {
+                    j++;
+                }
 
                 pushSentence(sl, buf + start, j - start, lineNo);
                 start = j;
