@@ -1,0 +1,7 @@
+A public library is a place where anyone can borrow books without paying. Most
+towns of any size have at least one branch, and larger cities have many.
+Readers use a card to take books home for a few weeks. If a book is returned
+late, the reader usually pays a small fine. Libraries also lend films, music
+and, in some places, tools and seeds. A modern library often provides free
+internet access and quiet desks for study. Many of them run reading groups for
+children during the summer holidays.
