@@ -1,0 +1,15 @@
+Solar panels turn sunlight into electricity. A panel is made of many small
+cells, and each cell contains a thin layer of silicon. When light hits the
+silicon, electrons begin to move and create a current.
+
+The amount of power a panel produces depends on the weather and the angle of
+the sun. Panels work best on clear days when they face the sun directly. On
+cloudy days the output drops sharply.
+
+Solar power is clean and renewable. It does not produce smoke or carbon
+dioxide while it generates electricity. However, building the panels requires
+energy and rare materials.
+
+Many countries now install solar panels on the roofs of houses. The cost has
+fallen a great deal in the last ten years. Some experts believe that solar
+energy will become the cheapest source of power in the world.

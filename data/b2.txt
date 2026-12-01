@@ -1,0 +1,22 @@
+The Internet began as a research project in the 1960s. The United States
+Department of Defense wanted a network that could survive a nuclear attack.
+The first message was sent between two computers in 1969. The system crashed
+after only two letters had been transmitted.
+
+During the 1970s, more universities joined the network. Researchers developed
+a way to send messages between different computers, which became electronic
+mail. Electronic mail quickly became popular in offices and laboratories
+around the world.
+
+In 1983, the network adopted a common set of rules called TCP/IP. This
+decision made it possible for many different networks to work together as one.
+The modern Internet was born on that day.
+
+The 1990s brought the World Wide Web to ordinary people. A browser made it
+easy to view pages with text and pictures. Ordinary people used slow modems to
+connect their home computers. Schools and libraries also began to offer public
+access.
+
+Today the Internet carries video, music and money around the world in less
+than a second. It has changed the way people shop, learn and meet each other.
+Nobody knows what the next thirty years will bring.
