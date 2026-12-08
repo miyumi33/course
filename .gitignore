@@ -14,3 +14,6 @@ Thumbs.db
 desktop.ini
 .vscode/
 .idea/
+
+# 报告生成脚本只在本地留存，不进仓库
+报告生成脚本/
