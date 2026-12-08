@@ -10,6 +10,7 @@
  * ===================================================================== */
 #include "common.h"
 #include "ui.h"
+#include "stopword.h"
 
 /* ---------------------------------------------------------------------
  * 从 s 的 *pos 处取下一个单词, 转成小写写入 out
@@ -61,8 +62,10 @@ static int cmpWordFreq(const void *a, const void *b)
 /* ---------------------------------------------------------------------
  * 建立词表: 先把所有词收进来(可重复), 再排序、合并相邻相同项。
  * 复杂度 O(n log n), 比每收一个词就线性查找 O(n^2) 快得多。
+ *
+ * skipStop 为 1 时跳过停用词，得到的是"实词表"，用于词级相似度比较。
  * ------------------------------------------------------------------ */
-void buildVocab(const Doc *d, Vocab *v)
+static void buildVocabCore(const Doc *d, Vocab *v, int skipStop)
 {
     v->items = NULL;
     v->cnt   = 0;
@@ -75,6 +78,9 @@ void buildVocab(const Doc *d, Vocab *v)
         int pos = 0;
 
         while (nextWord(s, &pos, w, MAX_WORD_LEN)) {
+            if (skipStop && isStopword(w)) {
+                continue;
+            }
             if (v->cnt == v->cap) {
                 int nc = (v->cap > 0) ? v->cap * 2 : 256;
                 WordFreq *tmp = (WordFreq *)realloc(v->items,
@@ -105,6 +111,18 @@ void buildVocab(const Doc *d, Vocab *v)
         }
     }
     v->cnt = k;
+}
+
+/* 全部单词(供要求 1 的统计使用) */
+void buildVocab(const Doc *d, Vocab *v)
+{
+    buildVocabCore(d, v, 0);
+}
+
+/* 只保留实词(供可选的停用词过滤使用) */
+void buildContentVocab(const Doc *d, Vocab *v)
+{
+    buildVocabCore(d, v, 1);
 }
 
 void freeVocab(Vocab *v)

@@ -246,10 +246,12 @@ void reportDiff(const Pair *p)
     SentSets set;
     CmpResult r;
     VocabCmp vc;
+    const Vocab *va = p->filterStop ? &p->a.content : &p->a.vocab;
+    const Vocab *vb = p->filterStop ? &p->b.content : &p->b.vocab;
 
     prepareSentSets(p, &set);
     r  = cmpSentSet(set.a, set.na, set.b, set.nb);
-    vc = cmpVocab(&p->a.vocab, &p->b.vocab);
+    vc = cmpVocab(va, vb);
 
     /* 打印前排回原文顺序 */
     sortMatchPair(&r);
@@ -278,7 +280,12 @@ void reportDiff(const Pair *p)
     }
 
     /* ---------------- 用词层面 ---------------- */
-    printf("  二、用词层面    共有词 %d 个, A 独有 %d 个, B 独有 %d 个\n\n",
+    if (p->filterStop) {
+        printf("  二、用词层面（已过滤停用词，只比实词）\n");
+    } else {
+        printf("  二、用词层面\n");
+    }
+    printf("      共有词 %d 个, A 独有 %d 个, B 独有 %d 个\n\n",
            vc.nCommon, vc.nOnlyA, vc.nOnlyB);
 
     printWords("A 独有词", vc.onlyA, vc.freqOnlyA, vc.nOnlyA, 10);
@@ -298,24 +305,29 @@ void reportSimilarity(const Pair *p)
     SentSets set;
     CmpResult r;
     VocabCmp vc;
+    const Vocab *va = p->filterStop ? &p->a.content : &p->a.vocab;
+    const Vocab *vb = p->filterStop ? &p->b.content : &p->b.vocab;
     double jw, cs, js, lc, sim;
     int    uniWord, uniSent;
     char   note[96];
 
     prepareSentSets(p, &set);
     r  = cmpSentSet(set.a, set.na, set.b, set.nb);
-    vc = cmpVocab(&p->a.vocab, &p->b.vocab);
+    vc = cmpVocab(va, vb);
 
-    uniWord = p->a.vocab.cnt + p->b.vocab.cnt - vc.nCommon;
+    uniWord = va->cnt + vb->cnt - vc.nCommon;
     uniSent = set.na + set.nb - r.nMatch;
 
-    jw = simJaccard(vc.nCommon, p->a.vocab.cnt, p->b.vocab.cnt);
-    cs = simCosine(&p->a.vocab, &p->b.vocab);
+    jw = simJaccard(vc.nCommon, va->cnt, vb->cnt);
+    cs = simCosine(va, vb);
     js = simJaccard(r.nMatch, set.na, set.nb);
     lc = simLengthCloseness(p->a.stat.wordCnt, p->b.stat.wordCnt);
     sim = simComposite(jw, cs, js, lc);
 
     printTitle("【要求 4】两篇文章的相同之处与相似度");
+    if (p->filterStop) {
+        printf("  * 停用词过滤: 开  —— 词级指标只统计实词，句级指标不受影响\n\n");
+    }
 
     /* ---------------- 相同之处 ---------------- */
     printf("  一、相同之处\n");
@@ -323,8 +335,8 @@ void reportSimilarity(const Pair *p)
            r.nMatch, set.na,
            (set.na > 0) ? 100.0 * (double)r.nMatch / (double)set.na : 0.0);
     printf("      共同单词   %3d / %3d 个   占 A 词表的 %.1f%%\n",
-           vc.nCommon, p->a.vocab.cnt,
-           (p->a.vocab.cnt > 0) ? 100.0 * (double)vc.nCommon / p->a.vocab.cnt : 0.0);
+           vc.nCommon, va->cnt,
+           (va->cnt > 0) ? 100.0 * (double)vc.nCommon / va->cnt : 0.0);
     printf("      两篇单词数 %3ld / %3ld 个\n\n", p->a.stat.wordCnt, p->b.stat.wordCnt);
 
     /* ---------------- 四个指标 ---------------- */

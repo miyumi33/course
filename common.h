@@ -85,7 +85,8 @@ typedef struct {
 typedef struct {
     Doc      doc;
     SentList sent;
-    Vocab    vocab;
+    Vocab    vocab;      /* 全部单词 */
+    Vocab    content;    /* 去掉停用词之后的实词(可选功能用) */
     Stats    stat;
 } Article;
 
@@ -93,6 +94,7 @@ typedef struct {
 typedef struct {
     Article a;
     Article b;
+    int     filterStop;  /* 1 = 词级指标只统计实词 */
 } Pair;
 
 /* --------------------------- fileio.c --------------------------- */
@@ -102,6 +104,7 @@ void  freeDoc(Doc *d);
 
 /* -------------------------- textstat.c -------------------------- */
 void  buildVocab(const Doc *d, Vocab *v);
+void  buildContentVocab(const Doc *d, Vocab *v);   /* 跳过停用词 */
 void  freeVocab(Vocab *v);
 void  computeStats(const Doc *d, const SentList *sl, const Vocab *v, Stats *st);
 

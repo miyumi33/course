@@ -7,6 +7,7 @@
  * ===================================================================== */
 #include "common.h"
 #include "ui.h"
+#include "stopword.h"
 
 /* ---------------------------------------------------------------------
  * 释放一篇文章占用的所有内存
@@ -15,6 +16,7 @@ static void freeArticle(Article *ar)
 {
     freeSentList(&ar->sent);
     freeVocab(&ar->vocab);
+    freeVocab(&ar->content);
     freeDoc(&ar->doc);
 }
 
@@ -39,6 +41,11 @@ static int buildPair(Pair *p, const char *fileA, const char *fileB)
     buildVocab(&p->a.doc, &p->a.vocab);
     buildVocab(&p->b.doc, &p->b.vocab);
 
+    buildContentVocab(&p->a.doc, &p->a.content);
+    buildContentVocab(&p->b.doc, &p->b.content);
+
+    p->filterStop = 0;                 /* 默认不过滤，与报告中的结果一致 */
+
     splitSentences(&p->a.doc, &p->a.sent);
     splitSentences(&p->b.doc, &p->b.sent);
 
@@ -48,7 +55,7 @@ static int buildPair(Pair *p, const char *fileA, const char *fileB)
     return 1;
 }
 
-static void showMenu(void)
+static void showMenu(int filterStop)
 {
     printRule('=', 66);
     printf("  功  能  菜  单\n");
@@ -58,6 +65,7 @@ static void showMenu(void)
     printf("    3. 比较两篇文章的不同之处\n");
     printf("    4. 比较相同之处并计算相似度\n");
     printf("    5. 依次执行 1 - 4  (一键演示)\n");
+    printf("    6. 切换停用词过滤        [当前: %s]\n", filterStop ? "开" : "关");
     printf("    0. 退出程序\n");
     printRule('=', 66);
 }
@@ -95,11 +103,22 @@ int main(int argc, char *argv[])
         return 1;
     }
 
+    /* 命令行第三个参数 -f / --filter 打开停用词过滤，方便批量对比 */
+    if (argc >= 4 &&
+        (strcmp(argv[3], "-f") == 0 || strcmp(argv[3], "--filter") == 0)) {
+        p.filterStop = 1;
+    }
+
     printf("\n  已读入:\n");
     printf("    A = %s   (%d 行, %ld 个单词, %d 句)\n",
            p.a.doc.path, p.a.doc.lineCnt, p.a.stat.wordCnt, p.a.sent.cnt);
     printf("    B = %s   (%d 行, %ld 个单词, %d 句)\n\n",
            p.b.doc.path, p.b.doc.lineCnt, p.b.stat.wordCnt, p.b.sent.cnt);
+
+    if (p.filterStop) {
+        printf("  停用词过滤: 开 —— 词级指标只统计实词(已排除 %d 个停用词)\n\n",
+               stopwordCount());
+    }
 
     /* ---------------- 命令行模式: 一次跑完 ---------------- */
     if (batch) {
@@ -117,9 +136,9 @@ int main(int argc, char *argv[])
     int running = 1;
 
     while (running) {
-        showMenu();
+        showMenu(p.filterStop);
 
-        int choice = promptInt("  请选择 [0-5]: ", 0, 5, 0);
+        int choice = promptInt("  请选择 [0-6]: ", 0, 6, 0);
         printf("\n");
 
         switch (choice) {
@@ -140,6 +159,15 @@ int main(int argc, char *argv[])
             reportCommon(&p);
             reportDiff(&p);
             reportSimilarity(&p);
+            break;
+        case 6:
+            p.filterStop = !p.filterStop;
+            printf("  停用词过滤已%s。\n", p.filterStop ? "开启" : "关闭");
+            if (p.filterStop) {
+                printf("  词级指标只统计实词(共 %d 个停用词被排除)，"
+                       "句级指标不受影响。\n", stopwordCount());
+            }
+            printf("  请重新执行 2 - 4 查看效果。\n\n");
             break;
         case 0:
         default:
