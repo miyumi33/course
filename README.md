@@ -240,18 +240,16 @@ C、I 两组甚至直接落进"基本无关"（<0.20）。这说明原来的高�
 
 ## 七、同步到 GitHub
 
-仓库地址：**https://github.com/miyumi33/course**
+仓库地址：**https://github.com/miyumi33/course** （当前为 **私有**）
 
-首次推送（只需一次）：
+仓库已经建好并推送过一次。之后每次改完文件，双击根目录的 **`sync_to_github.bat`** 即可，
+脚本会自动 `add / commit / push`。
 
-1. 打开 <https://github.com/new>，仓库名填 `course`，
-   **不要**勾选 Add a README file / .gitignore / license，点 **Create repository**；
-2. 回到工程目录，双击 **`sync_to_github.bat`**；
-3. 第一次会弹出登录窗口，选 **Sign in with your browser**，授权后会自动推送完成。
+> 提交作业需要公开链接的话，进仓库
+> `Settings → General → 页面最下方 Danger Zone → Change visibility → Make public`。
 
-之后每次改完代码，再双击一次 `sync_to_github.bat` 就行（脚本会自动 `add / commit / push`）。
-
-> `bin/`、`obj/`、`*.exe` 已经被 `.gitignore` 排除，仓库里只有源码和测试数据。
+`.gitignore` 排除了 `bin/`、`obj/`、`*.exe`；
+`.gitattributes` 把 `*.docx`、`*.png` 标成 `binary`，避免 git 把它们当文本做换行转换而损坏。
 
 ---
 
