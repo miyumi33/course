@@ -3,3 +3,11 @@
 
 *.bat text eol=crlf
 *.cmd text eol=crlf
+
+# 二进制文件，禁止任何换行符转换
+*.docx binary
+*.doc  binary
+*.pdf  binary
+*.png  binary
+*.jpg  binary
+*.zip  binary

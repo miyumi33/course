@@ -1,0 +1,108 @@
+﻿
+==================================================================
+  研讨题目 8 : 文本相似度计算
+==================================================================
+  C语言程序设计(强) 课程研讨报告  |  比较两篇英文文章的相似度
+
+  已读入:
+    A = data/b1.txt   (20 行, 172 个单词, 16 句)
+    B = data/b2.txt   (22 行, 190 个单词, 17 句)
+
+==================================================================
+  【要求 1】统计两篇文章的行数与单词个数
+==================================================================
+  统计项目            文章 A                    文章 B
+------------------------------------------------------------------
+  文件                data/b1.txt               data/b2.txt
+  行数                20                        22
+  字符数              1043                      1136
+  句子数              16                        17
+  单词总数            172                       190
+  不同单词数          118                       127
+  平均每句单词数      10.8                      11.2
+  最长行(列)          78 (第 11 行)             78 (第 12 行)
+------------------------------------------------------------------
+  说明: 单词按“连续字母”切分, 词内 ' 与 - 不切断, 不区分大小写,
+        纯数字串不计入单词; 行数与字符数均不含换行符。
+
+==================================================================
+  【要求 2】两篇文章重复（共有）的句子
+==================================================================
+  A 共 16 句(去重后 16 句不同)   B 共 17 句(去重后 17 句不同)
+
+  共有句子 12 句, 占 A 的 75.0%, 占 B 的 70.6%
+  [##############################----------]  75.0%   <- A 的覆盖率
+
+  ---- 重复句子清单 ----
+  [ 1] A 第  1 句(第  1 行)  =  B 第  1 句(第  1 行)
+       The Internet began as a research project in the 1960s.
+  [ 2] A 第  2 句(第  1 行)  =  B 第  2 句(第  1 行)
+       The United States Department of Defense wanted a network that ...
+  [ 3] A 第  3 句(第  3 行)  =  B 第  3 句(第  3 行)
+       The first message was sent between two computers in 1969.
+  [ 4] A 第  5 句(第  6 行)  =  B 第  5 句(第  6 行)
+       During the 1970s, more universities joined the network.
+  [ 5] A 第  6 句(第  6 行)  =  B 第  6 句(第  6 行)
+       Researchers developed a way to send messages between different...
+  [ 6] A 第  8 句(第 10 行)  =  B 第  8 句(第 11 行)
+       In 1983, the network adopted a common set of rules called TCP/...
+  [ 7] A 第  9 句(第 10 行)  =  B 第  9 句(第 11 行)
+       This decision made it possible for many different networks to ...
+  [ 8] A 第 10 句(第 12 行)  =  B 第 10 句(第 13 行)
+       The modern Internet was born on that day.
+  [ 9] A 第 11 句(第 14 行)  =  B 第 11 句(第 15 行)
+       The 1990s brought the World Wide Web to ordinary people.
+  [10] A 第 12 句(第 14 行)  =  B 第 12 句(第 15 行)
+       A browser made it easy to view pages with text and pictures.
+  [11] A 第 14 句(第 18 行)  =  B 第 15 句(第 20 行)
+       Today the Internet carries video, music and money around the w...
+  [12] A 第 16 句(第 18 行)  =  B 第 17 句(第 22 行)
+       Nobody knows what the next thirty years will bring.
+
+==================================================================
+  【要求 3】两篇文章的不同之处
+==================================================================
+  一、句子层面    A 独有 4 句, B 独有 5 句
+
+      ---- 只在 A 中出现的句子 ----
+      [ 1] 第  4 句(第  3 行)  Only two letters were transmitted before the system crashed.
+      [ 2] 第  7 句(第  6 行)  This new tool changed the way people communicated.
+      [ 3] 第 13 句(第 14 行)  Millions of families bought computers and connected them to ...
+      [ 4] 第 15 句(第 18 行)  It has changed shopping, education and friendship.
+
+      ---- 只在 B 中出现的句子 ----
+      [ 1] 第  4 句(第  3 行)  The system crashed after only two letters had been transmitt...
+      [ 2] 第  7 句(第  6 行)  Electronic mail quickly became popular in offices and labora...
+      [ 3] 第 13 句(第 15 行)  Ordinary people used slow modems to connect their home compu...
+      [ 4] 第 14 句(第 15 行)  Schools and libraries also began to offer public access.
+      [ 5] 第 16 句(第 20 行)  It has changed the way people shop, learn and meet each othe...
+
+  二、用词层面
+      共有词 103 个, A 独有 15 个, B 独有 24 个
+
+      A 独有词 (15 个): before(1) bought(1) communicated(1) connected(1) education(1) families(1) friendship(1) lines(1) millions(1) new(1) ...
+      B 独有词 (24 个): access(1) after(1) also(1) been(1) connect(1) each(1) had(1) home(1) laboratories(1) learn(1) ...
+
+==================================================================
+  【要求 4】两篇文章的相同之处与相似度
+==================================================================
+  一、相同之处
+      共同句子    12 /  16 句   占 A 的 75.0%
+      共同单词   103 / 118 个   占 A 词表的 87.3%
+      两篇单词数 172 / 190 个
+
+  二、相似度指标
+      指标                  数值        计算依据
+------------------------------------------------------------------
+      词集合 Jaccard        0.7254      |A∩B| = 103, |A∪B| = 142
+      词频余弦相似度        0.9554      TF 向量夹角余弦(只用共同词累加点积)
+      句子集合 Jaccard      0.5714      |A∩B| = 12, |A∪B| = 21
+      篇幅接近度            0.9053      1 - |172-190| / max = 0.9053
+------------------------------------------------------------------
+  综合相似度 = 0.40*0.7254 + 0.30*0.9554 + 0.25*0.5714 + 0.05*0.9053
+             = 0.7649
+
+  [######################################------------]  76.5%
+
+  判定结论: 相关     (0.50~0.80): 主题一致, 存在大量改写或引用
+

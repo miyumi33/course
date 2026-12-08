@@ -1,0 +1,99 @@
+﻿
+==================================================================
+  研讨题目 8 : 文本相似度计算
+==================================================================
+  C语言程序设计(强) 课程研讨报告  |  比较两篇英文文章的相似度
+
+  已读入:
+    A = data/c1.txt   (15 行, 138 个单词, 12 句)
+    B = data/c2.txt   (15 行, 121 个单词, 12 句)
+
+==================================================================
+  【要求 1】统计两篇文章的行数与单词个数
+==================================================================
+  统计项目            文章 A                    文章 B
+------------------------------------------------------------------
+  文件                data/c1.txt               data/c2.txt
+  行数                15                        15
+  字符数              775                       702
+  句子数              12                        12
+  单词总数            138                       121
+  不同单词数          91                        88
+  平均每句单词数      11.5                      10.1
+  最长行(列)          77 (第 10 行)             78 (第 10 行)
+------------------------------------------------------------------
+  说明: 单词按“连续字母”切分, 词内 ' 与 - 不切断, 不区分大小写,
+        纯数字串不计入单词; 行数与字符数均不含换行符。
+
+==================================================================
+  【要求 2】两篇文章重复（共有）的句子
+==================================================================
+  A 共 12 句(去重后 12 句不同)   B 共 12 句(去重后 12 句不同)
+
+  共有句子 0 句, 占 A 的 0.0%, 占 B 的 0.0%
+  [----------------------------------------]   0.0%   <- A 的覆盖率
+
+  两篇文章没有完全相同的句子。
+
+==================================================================
+  【要求 3】两篇文章的不同之处
+==================================================================
+  一、句子层面    A 独有 12 句, B 独有 12 句
+
+      ---- 只在 A 中出现的句子 ----
+      [ 1] 第  1 句(第  1 行)  Solar panels turn sunlight into electricity.
+      [ 2] 第  2 句(第  1 行)  A panel is made of many small cells, and each cell contains ...
+      [ 3] 第  3 句(第  1 行)  When light hits the silicon, electrons begin to move and cre...
+      [ 4] 第  4 句(第  5 行)  The amount of power a panel produces depends on the weather ...
+      [ 5] 第  5 句(第  5 行)  Panels work best on clear days when they face the sun direct...
+      [ 6] 第  6 句(第  5 行)  On cloudy days the output drops sharply.
+      [ 7] 第  7 句(第  9 行)  Solar power is clean and renewable.
+      [ 8] 第  8 句(第  9 行)  It does not produce smoke or carbon dioxide while it generat...
+      [ 9] 第  9 句(第  9 行)  However, building the panels requires energy and rare materi...
+      [10] 第 10 句(第 13 行)  Many countries now install solar panels on the roofs of hous...
+      [11] 第 11 句(第 13 行)  The cost has fallen a great deal in the last ten years.
+      [12] 第 12 句(第 13 行)  Some experts believe that solar energy will become the cheap...
+
+      ---- 只在 B 中出现的句子 ----
+      [ 1] 第  1 句(第  1 行)  Roman engineers built long stone channels to carry water int...
+      [ 2] 第  2 句(第  2 行)  These channels are called aqueducts.
+      [ 3] 第  3 句(第  2 行)  Some of them ran for more than a hundred kilometers.
+      [ 4] 第  4 句(第  5 行)  The water came from springs in the hills.
+      [ 5] 第  5 句(第  5 行)  Engineers chose a gentle slope so that the water would flow ...
+      [ 6] 第  6 句(第  5 行)  Where a valley blocked the way, they built tall arches of st...
+      [ 7] 第  7 句(第  9 行)  Workers cut the stones by hand and lifted them with simple m...
+      [ 8] 第  8 句(第  9 行)  The arches were strong enough to stand for two thousand year...
+      [ 9] 第  9 句(第  9 行)  Several of them are still standing today.
+      [10] 第 10 句(第 13 行)  Roman cities needed clean water for drinking, bathing and pu...
+      [11] 第 11 句(第 13 行)  A single aqueduct could supply a whole city.
+      [12] 第 12 句(第 13 行)  The system showed how well the Romans understood the control...
+
+  二、用词层面
+      共有词 12 个, A 独有 79 个, B 独有 76 个
+
+      A 独有词 (79 个): amount(1) angle(1) become(1) begin(1) believe(1) best(1) building(1) carbon(1) cell(1) cells(1) ...
+      B 独有词 (76 个): aqueduct(1) aqueducts(1) arches(2) are(2) bathing(1) blocked(1) built(2) by(1) called(1) came(1) ...
+
+==================================================================
+  【要求 4】两篇文章的相同之处与相似度
+==================================================================
+  一、相同之处
+      共同句子     0 /  12 句   占 A 的 0.0%
+      共同单词    12 /  91 个   占 A 词表的 13.2%
+      两篇单词数 138 / 121 个
+
+  二、相似度指标
+      指标                  数值        计算依据
+------------------------------------------------------------------
+      词集合 Jaccard        0.0719      |A∩B| = 12, |A∪B| = 167
+      词频余弦相似度        0.5402      TF 向量夹角余弦(只用共同词累加点积)
+      句子集合 Jaccard      0.0000      |A∩B| = 0, |A∪B| = 24
+      篇幅接近度            0.8768      1 - |138-121| / max = 0.8768
+------------------------------------------------------------------
+  综合相似度 = 0.40*0.0719 + 0.30*0.5402 + 0.25*0.0000 + 0.05*0.8768
+             = 0.2346
+
+  [############--------------------------------------]  23.5%
+
+  判定结论: 弱相关   (0.20~0.50): 只有少量共同内容
+
