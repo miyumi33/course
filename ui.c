@@ -4,6 +4,27 @@
 #include "common.h"
 #include "ui.h"
 
+/* 返回 UTF-8 字符的字节数, 并把显示宽度写入 cols; 非法/截断序列按 1 字节处理 */
+static int utf8Char(const unsigned char *p, int *cols)
+{
+    int bytes, w;
+
+    if (*p < 0x80)                   { *cols = 1; return 1; }
+    if ((*p & 0xE0) == 0xC0)         { bytes = 2; w = 1; }
+    else if ((*p & 0xF0) == 0xE0)    { bytes = 3; w = 2; }
+    else if ((*p & 0xF8) == 0xF0)    { bytes = 4; w = 2; }
+    else                             { *cols = 1; return 1; }
+
+    for (int i = 1; i < bytes; i++) {
+        if ((p[i] & 0xC0) != 0x80) {
+            *cols = 1;
+            return 1;
+        }
+    }
+    *cols = w;
+    return bytes;
+}
+
 /* ---------------------------------------------------------------------
  * 计算显示宽度
  * 说明: 程序源码为 UTF-8, 一个汉字占 3 字节, 但在终端上占 2 列。
@@ -15,17 +36,10 @@ int dispWidth(const char *s)
     const unsigned char *p = (const unsigned char *)s;
 
     while (*p != '\0') {
-        if (*p < 0x80) {                    /* 单字节 ASCII */
-            w += 1; p += 1;
-        } else if ((*p & 0xE0) == 0xC0) {   /* 2 字节 UTF-8 */
-            w += 1; p += 2;
-        } else if ((*p & 0xF0) == 0xE0) {   /* 3 字节 UTF-8: 汉字/全角 */
-            w += 2; p += 3;
-        } else if ((*p & 0xF8) == 0xF0) {   /* 4 字节 UTF-8 */
-            w += 2; p += 4;
-        } else {                            /* 非法字节, 跳过 */
-            w += 1; p += 1;
-        }
+        int cols;
+        int bytes = utf8Char(p, &cols);
+        w += cols;
+        p += bytes;
     }
     return w;
 }
@@ -61,13 +75,8 @@ void printTrunc(const char *s, int maxWidth)
     const unsigned char *p = (const unsigned char *)s;
 
     while (*p != '\0') {
-        int bytes, cols;
-
-        if (*p < 0x80)             { bytes = 1; cols = 1; }
-        else if ((*p & 0xE0) == 0xC0) { bytes = 2; cols = 1; }
-        else if ((*p & 0xF0) == 0xE0) { bytes = 3; cols = 2; }
-        else if ((*p & 0xF8) == 0xF0) { bytes = 4; cols = 2; }
-        else                          { bytes = 1; cols = 1; }
+        int cols;
+        int bytes = utf8Char(p, &cols);
 
         if (w + cols > maxWidth) {      /* 放不下了, 截断 */
             printf("...");
