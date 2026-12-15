@@ -34,7 +34,7 @@ bin\Release\TextSim.exe a1.txt a2.txt
 bin\Release\TextSim.exe b1.txt b2.txt
 ```
 
-`build.bat` 需要 PATH 中有 MinGW 的 `gcc`。给出两个文件名时程序自动跑完四个功能并退出；不给参数则进入交互菜单。
+`build.bat` 会优先使用 PATH 中的 `gcc`，找不到时自动尝试 Code::Blocks 默认安装目录里的 MinGW。给出两个文件名时程序自动跑完四个功能并退出；不给参数则进入交互菜单。
 
 ---
 
