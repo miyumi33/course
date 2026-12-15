@@ -1,0 +1,51 @@
+name: build-and-test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build with gcc
+        run: |
+          gcc -std=c17 -O2 -Wall -Wextra \
+            main.c textstat.c sentence.c compare.c similarity.c \
+            stopword.c report.c ui.c fileio.c \
+            -o TextSim -lm
+
+      - name: Run all 9 test pairs
+        run: |
+          set -eu
+          for g in a b c d e f g h i; do
+            echo "===== group ${g} ====="
+            ./TextSim "data/${g}1.txt" "data/${g}2.txt" > "output_${g}.txt"
+            grep -q "综合相似度" "output_${g}.txt"
+            grep -q "判定结论" "output_${g}.txt"
+          done
+
+      - name: Test optional features and exports
+        run: |
+          set -eu
+          ./TextSim data/b1.txt data/b2.txt -a -t 0.5 -o result.txt
+          ./TextSim data/b1.txt data/b2.txt -f -o result.csv
+          ./TextSim data/a1.txt data/a2.txt --export result_a.csv
+          test -s result.txt
+          test -s result.csv
+          test -s result_a.csv
+          grep -q "近似句匹配" result.txt
+          grep -q "composite_similarity" result.csv
+          grep -q "filter_stop" result.csv
+
+      - name: Upload outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-outputs
+          path: |
+            output_*.txt
+            result*.txt
+            result*.csv
