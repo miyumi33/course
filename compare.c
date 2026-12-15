@@ -204,3 +204,228 @@ void freeVocabCmp(VocabCmp *c)
     c->freqA = c->freqB = c->freqOnlyA = c->freqOnlyB = NULL;
     c->nCommon = c->nOnlyA = c->nOnlyB = 0;
 }
+
+/* ---------------------------------------------------------------------
+ * 可选功能: 近似句匹配
+ *
+ * 默认的句子比较要求归一化串完全相同。开启该模式后, 对没有精确匹配的
+ * 句子两两计算"词集合 Jaccard", 超过阈值(默认 0.50)的句子按相似度
+ * 从高到低贪心配成一对。它只用于辅助展示, 不改变默认的精确匹配口径。
+ * ------------------------------------------------------------------ */
+typedef struct {
+    char  *buf;
+    char **words;
+    int    n;
+} KeyWords;
+
+static int makeKeyWords(const char *key, KeyWords *kw)
+{
+    kw->buf = dupStr(key);
+    kw->words = NULL;
+    kw->n = 0;
+    if (kw->buf == NULL) return 0;
+
+    int n = 0;
+    for (char *p = kw->buf; *p != '\0'; ) {
+        while (*p == ' ') p++;
+        if (*p == '\0') break;
+        n++;
+        while (*p != '\0' && *p != ' ') p++;
+    }
+
+    kw->words = (char **)malloc(sizeof(char *) * (size_t)((n > 0) ? n : 1));
+    if (kw->words == NULL) {
+        free(kw->buf);
+        kw->buf = NULL;
+        return 0;
+    }
+
+    int k = 0;
+    char *p = kw->buf;
+    while (*p != '\0') {
+        while (*p == ' ') p++;
+        if (*p == '\0') break;
+        kw->words[k++] = p;
+        while (*p != '\0' && *p != ' ') p++;
+        if (*p == ' ') *p++ = '\0';
+    }
+    kw->n = k;
+    return 1;
+}
+
+static void freeKeyWords(KeyWords *kw)
+{
+    free(kw->buf);
+    free(kw->words);
+    kw->buf = NULL;
+    kw->words = NULL;
+    kw->n = 0;
+}
+
+static int wordIsUnique(char **words, int i)
+{
+    for (int j = 0; j < i; j++) {
+        if (strcmp(words[j], words[i]) == 0) return 0;
+    }
+    return 1;
+}
+
+static int wordsContain(char **words, int n, const char *w)
+{
+    for (int i = 0; i < n; i++) {
+        if (strcmp(words[i], w) == 0) return 1;
+    }
+    return 0;
+}
+
+double keyJaccard(const char *keyA, const char *keyB)
+{
+    if (keyA == NULL || keyB == NULL) return 0.0;
+
+    KeyWords a;
+    KeyWords b;
+    if (!makeKeyWords(keyA, &a)) return 0.0;
+    if (!makeKeyWords(keyB, &b)) {
+        freeKeyWords(&a);
+        return 0.0;
+    }
+
+    int uniqueA = 0;
+    int uniqueB = 0;
+    int common = 0;
+
+    for (int i = 0; i < a.n; i++) {
+        if (!wordIsUnique(a.words, i)) continue;
+        uniqueA++;
+        if (wordsContain(b.words, b.n, a.words[i])) common++;
+    }
+    for (int j = 0; j < b.n; j++) {
+        if (wordIsUnique(b.words, j)) uniqueB++;
+    }
+
+    int uni = uniqueA + uniqueB - common;
+    double score = (uni > 0) ? (double)common / (double)uni : 0.0;
+
+    freeKeyWords(&a);
+    freeKeyWords(&b);
+    return score;
+}
+
+static int hasKeyInSentList(const SentList *sl, const char *key)
+{
+    if (sl == NULL) return 0;
+    for (int i = 0; i < sl->cnt; i++) {
+        if (strcmp(sl->items[i].key, key) == 0) return 1;
+    }
+    return 0;
+}
+
+static int cmpApproxPair(const void *a, const void *b)
+{
+    const ApproxPair *x = (const ApproxPair *)a;
+    const ApproxPair *y = (const ApproxPair *)b;
+
+    if (x->score < y->score) return 1;
+    if (x->score > y->score) return -1;
+    if (x->ai != y->ai) return x->ai - y->ai;
+    return x->bi - y->bi;
+}
+
+ApproxPairs findApproxPairs(const SentList *a, const SentList *b, double threshold)
+{
+    ApproxPairs result;
+    result.items = NULL;
+    result.cnt = 0;
+
+    if (a == NULL || b == NULL || a->cnt <= 0 || b->cnt <= 0) return result;
+    if (threshold < 0.0) threshold = 0.0;
+    if (threshold > 1.0) threshold = 1.0;
+
+    int *ua = (int *)malloc(sizeof(int) * (size_t)a->cnt);
+    int *ub = (int *)malloc(sizeof(int) * (size_t)b->cnt);
+    if (ua == NULL || ub == NULL) {
+        free(ua);
+        free(ub);
+        return result;
+    }
+
+    int nua = 0;
+    int nub = 0;
+    for (int i = 0; i < a->cnt; i++) {
+        if (!hasKeyInSentList(b, a->items[i].key)) ua[nua++] = i;
+    }
+    for (int j = 0; j < b->cnt; j++) {
+        if (!hasKeyInSentList(a, b->items[j].key)) ub[nub++] = j;
+    }
+
+    if (nua == 0 || nub == 0) {
+        free(ua);
+        free(ub);
+        return result;
+    }
+
+    size_t capCand = (size_t)nua * (size_t)nub;
+    ApproxPair *cand = (ApproxPair *)malloc(sizeof(ApproxPair) * capCand);
+    if (cand == NULL) {
+        free(ua);
+        free(ub);
+        return result;
+    }
+
+    int nc = 0;
+    for (int ii = 0; ii < nua; ii++) {
+        for (int jj = 0; jj < nub; jj++) {
+            double s = keyJaccard(a->items[ua[ii]].key,
+                                  b->items[ub[jj]].key);
+            if (s > 0.0 && s >= threshold) {
+                cand[nc].ai = ua[ii];
+                cand[nc].bi = ub[jj];
+                cand[nc].score = s;
+                nc++;
+            }
+        }
+    }
+
+    if (nc > 1) qsort(cand, (size_t)nc, sizeof(ApproxPair), cmpApproxPair);
+
+    int cap = (nua < nub) ? nua : nub;
+    ApproxPair *out = (ApproxPair *)malloc(sizeof(ApproxPair) * (size_t)cap);
+    char *usedA = (char *)calloc((size_t)a->cnt, 1);
+    char *usedB = (char *)calloc((size_t)b->cnt, 1);
+    if (out == NULL || usedA == NULL || usedB == NULL) {
+        free(out);
+        free(usedA);
+        free(usedB);
+        free(cand);
+        free(ua);
+        free(ub);
+        return result;
+    }
+
+    int cnt = 0;
+    for (int k = 0; k < nc && cnt < cap; k++) {
+        if (!usedA[cand[k].ai] && !usedB[cand[k].bi]) {
+            out[cnt++] = cand[k];
+            usedA[cand[k].ai] = 1;
+            usedB[cand[k].bi] = 1;
+        }
+    }
+
+    free(usedA);
+    free(usedB);
+    free(cand);
+    free(ua);
+    free(ub);
+
+    result.items = out;
+    result.cnt = cnt;
+    return result;
+}
+
+void freeApproxPairs(ApproxPairs *ap)
+{
+    if (ap == NULL) return;
+    free(ap->items);
+    ap->items = NULL;
+    ap->cnt = 0;
+}

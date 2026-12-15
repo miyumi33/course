@@ -3,10 +3,11 @@
  *
  *  分词规则(写进报告)
  *  ------------------
- *  * 一个单词 = 连续的字母;
+ *  * 一个单词 = 连续的字母/数字;
+ *  * 数字和字母混合的串算一个词: 1960s / 1970s;
+ *  * 纯数字串不算英文单词: 1969 / 1984;
  *  * 词内部的单引号和连字符不切断: don't / well-known 算一个词;
- *  * 大小写不敏感, 统一转小写;
- *  * 纯数字串不算英文单词。
+ *  * 大小写不敏感, 统一转小写。
  * ===================================================================== */
 #include "common.h"
 #include "ui.h"
@@ -20,35 +21,42 @@ static int nextWord(const char *s, int *pos, char *out, int cap)
 {
     int i = *pos;
 
-    /* 跳过单词之间的所有非字母字符(空格、标点、数字) */
-    while (s[i] != '\0' && !isalpha((unsigned char)s[i])) {
-        i++;
-    }
-    if (s[i] == '\0') {
-        *pos = i;
-        return 0;
-    }
-
-    int n = 0;
-    while (s[i] != '\0') {
-        unsigned char c = (unsigned char)s[i];
-
-        if (isalpha(c)) {
-            if (n < cap - 1) out[n++] = (char)tolower(c);
+    for (;;) {
+        /* 跳过单词之间的所有非字母/数字字符(空格、标点) */
+        while (s[i] != '\0' && !isalnum((unsigned char)s[i])) {
             i++;
-        } else if ((c == '\'' || c == '-') && n > 0 &&
-                   isalpha((unsigned char)s[i + 1])) {
-            /* 词内的 ' 或 -: 前后都是字母才算单词的一部分 */
-            if (n < cap - 1) out[n++] = (char)c;
-            i++;
-        } else {
-            break;
         }
-    }
+        if (s[i] == '\0') {
+            *pos = i;
+            return 0;
+        }
 
-    out[n] = '\0';
-    *pos = i;
-    return 1;
+        int n = 0;
+        int hasAlpha = 0;
+        while (s[i] != '\0') {
+            unsigned char c = (unsigned char)s[i];
+
+            if (isalnum(c)) {
+                if (isalpha(c)) hasAlpha = 1;
+                if (n < cap - 1) out[n++] = (char)tolower(c);
+                i++;
+            } else if ((c == '\'' || c == '-') && n > 0 &&
+                       isalnum((unsigned char)s[i + 1])) {
+                /* 词内的 ' 或 -: 前后都是字母/数字才算单词的一部分 */
+                if (n < cap - 1) out[n++] = (char)c;
+                i++;
+            } else {
+                break;
+            }
+        }
+
+        out[n] = '\0';
+        if (hasAlpha) {
+            *pos = i;
+            return 1;
+        }
+        /* 纯数字串不返回, 继续读下一个候选词 */
+    }
 }
 
 static int cmpWordFreq(const void *a, const void *b)

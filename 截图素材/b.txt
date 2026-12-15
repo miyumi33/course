@@ -18,12 +18,13 @@
   字符数              1043                      1136
   句子数              16                        17
   单词总数            172                       190
-  不同单词数          118                       127
+  不同单词数          120                       129
   平均每句单词数      10.8                      11.2
   最长行(列)          78 (第 11 行)             78 (第 12 行)
 ------------------------------------------------------------------
-  说明: 单词按“连续字母”切分, 词内 ' 与 - 不切断, 不区分大小写,
-        纯数字串不计入单词; 行数与字符数均不含换行符。
+  说明: 单词按“连续字母/数字”切分, 词内 ' 与 - 不切断, 不区分大小写,
+        含字母的数字混合串(如 1960s)算一个词, 纯数字串不计入;
+        行数与字符数均不含换行符。
 
 ==================================================================
   【要求 2】两篇文章重复（共有）的句子
@@ -56,7 +57,7 @@
        A browser made it easy to view pages with text and pictures.
   [11] A 第 14 句(第 18 行)  =  B 第 15 句(第 20 行)
        Today the Internet carries video, music and money around the w...
-  [12] A 第 16 句(第 18 行)  =  B 第 17 句(第 22 行)
+  [12] A 第 16 句(第 19 行)  =  B 第 17 句(第 22 行)
        Nobody knows what the next thirty years will bring.
 
 ==================================================================
@@ -66,19 +67,19 @@
 
       ---- 只在 A 中出现的句子 ----
       [ 1] 第  4 句(第  3 行)  Only two letters were transmitted before the system crashed.
-      [ 2] 第  7 句(第  6 行)  This new tool changed the way people communicated.
-      [ 3] 第 13 句(第 14 行)  Millions of families bought computers and connected them to ...
-      [ 4] 第 15 句(第 18 行)  It has changed shopping, education and friendship.
+      [ 2] 第  7 句(第  8 行)  This new tool changed the way people communicated.
+      [ 3] 第 13 句(第 15 行)  Millions of families bought computers and connected them to ...
+      [ 4] 第 15 句(第 19 行)  It has changed shopping, education and friendship.
 
       ---- 只在 B 中出现的句子 ----
       [ 1] 第  4 句(第  3 行)  The system crashed after only two letters had been transmitt...
-      [ 2] 第  7 句(第  6 行)  Electronic mail quickly became popular in offices and labora...
-      [ 3] 第 13 句(第 15 行)  Ordinary people used slow modems to connect their home compu...
-      [ 4] 第 14 句(第 15 行)  Schools and libraries also began to offer public access.
-      [ 5] 第 16 句(第 20 行)  It has changed the way people shop, learn and meet each othe...
+      [ 2] 第  7 句(第  8 行)  Electronic mail quickly became popular in offices and labora...
+      [ 3] 第 13 句(第 16 行)  Ordinary people used slow modems to connect their home compu...
+      [ 4] 第 14 句(第 17 行)  Schools and libraries also began to offer public access.
+      [ 5] 第 16 句(第 21 行)  It has changed the way people shop, learn and meet each othe...
 
   二、用词层面
-      共有词 103 个, A 独有 15 个, B 独有 24 个
+      共有词 105 个, A 独有 15 个, B 独有 24 个
 
       A 独有词 (15 个): before(1) bought(1) communicated(1) connected(1) education(1) families(1) friendship(1) lines(1) millions(1) new(1) ...
       B 独有词 (24 个): access(1) after(1) also(1) been(1) connect(1) each(1) had(1) home(1) laboratories(1) learn(1) ...
@@ -88,21 +89,21 @@
 ==================================================================
   一、相同之处
       共同句子    12 /  16 句   占 A 的 75.0%
-      共同单词   103 / 118 个   占 A 词表的 87.3%
+      共同单词   105 / 120 个   占 A 词表的 87.5%
       两篇单词数 172 / 190 个
 
   二、相似度指标
       指标                  数值        计算依据
 ------------------------------------------------------------------
-      词集合 Jaccard        0.7254      |A∩B| = 103, |A∪B| = 142
-      词频余弦相似度        0.9554      TF 向量夹角余弦(只用共同词累加点积)
+      词集合 Jaccard        0.7292      |A∩B| = 105, |A∪B| = 144
+      词频余弦相似度        0.9550      TF 向量夹角余弦(只用共同词累加点积)
       句子集合 Jaccard      0.5714      |A∩B| = 12, |A∪B| = 21
       篇幅接近度            0.9053      1 - |172-190| / max = 0.9053
 ------------------------------------------------------------------
-  综合相似度 = 0.40*0.7254 + 0.30*0.9554 + 0.25*0.5714 + 0.05*0.9053
-             = 0.7649
+  综合相似度 = 0.40*0.7292 + 0.30*0.9550 + 0.25*0.5714 + 0.05*0.9053
+             = 0.7663
 
-  [######################################------------]  76.5%
+  [######################################------------]  76.6%
 
   判定结论: 相关     (0.50~0.80): 主题一致, 存在大量改写或引用
 

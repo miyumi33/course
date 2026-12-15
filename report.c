@@ -179,8 +179,9 @@ void reportStats(const Pair *p)
     rowStr("最长行(列)", ba, bb);
 
     printRule('-', 66);
-    printf("  说明: 单词按“连续字母”切分, 词内 ' 与 - 不切断, 不区分大小写,\n");
-    printf("        纯数字串不计入单词; 行数与字符数均不含换行符。\n\n");
+    printf("  说明: 单词按“连续字母/数字”切分, 词内 ' 与 - 不切断, 不区分大小写,\n");
+    printf("        含字母的数字混合串(如 1960s)算一个词, 纯数字串不计入;\n");
+    printf("        行数与字符数均不含换行符。\n\n");
 }
 
 /* ==================================================================
@@ -232,6 +233,39 @@ void reportCommon(const Pair *p)
             printf("  ... 其余 %d 句省略\n", r.nMatch - SHOW_LIMIT);
         }
         printf("\n");
+    }
+
+    if (p->approxMode) {
+        ApproxPairs ap = findApproxPairs(&p->a.sent, &p->b.sent,
+                                         p->approxThreshold);
+
+        printf("  ---- 近似句匹配(可选, 词集合 Jaccard >= %.4f) ----\n",
+               p->approxThreshold);
+        if (ap.cnt == 0) {
+            printf("  没有找到达到阈值的近似句对。\n\n");
+        } else {
+            printf("  找到 %d 对近似句(仅辅助参考, 不改变精确匹配口径):\n",
+                   ap.cnt);
+            for (int k = 0; k < ap.cnt && k < SHOW_LIMIT; k++) {
+                const Sentence *x = &p->a.sent.items[ap.items[k].ai];
+                const Sentence *y = &p->b.sent.items[ap.items[k].bi];
+
+                printf("  [%2d] A 第 %2d 句(第 %2d 行) <-> B 第 %2d 句(第 %2d 行)"
+                       "  Jaccard=%.4f\n",
+                       k + 1, x->no, x->line, y->no, y->line,
+                       ap.items[k].score);
+                printf("       A: ");
+                printTrunc(x->raw, 58);
+                printf("\n       B: ");
+                printTrunc(y->raw, 58);
+                printf("\n");
+            }
+            if (ap.cnt > SHOW_LIMIT) {
+                printf("  ... 其余 %d 对省略\n", ap.cnt - SHOW_LIMIT);
+            }
+            printf("\n");
+        }
+        freeApproxPairs(&ap);
     }
 
     freeCmpResult(&r);
@@ -326,7 +360,14 @@ void reportSimilarity(const Pair *p)
 
     printTitle("【要求 4】两篇文章的相同之处与相似度");
     if (p->filterStop) {
-        printf("  * 停用词过滤: 开  —— 词级指标只统计实词，句级指标不受影响\n\n");
+        printf("  * 停用词过滤: 开  —— 词级指标只统计实词，句级指标不受影响\n");
+    }
+    if (p->approxMode) {
+        printf("  * 近似句匹配: 开  —— 词集合 Jaccard >= %.4f；"
+               "仅辅助展示，不改变精确句级指标\n", p->approxThreshold);
+    }
+    if (p->filterStop || p->approxMode) {
+        printf("\n");
     }
 
     /* ---------------- 相同之处 ---------------- */
@@ -383,4 +424,218 @@ void reportSimilarity(const Pair *p)
     freeVocabCmp(&vc);
     freeCmpResult(&r);
     releaseSentSets(&set);
+}
+
+/* ==================================================================
+ *  可选功能: 导出相似度结果与差异句 (TXT / CSV)
+ * ================================================================== */
+static int hasCsvExt(const char *path)
+{
+    const char *dot = strrchr(path, '.');
+    char ext[8];
+    size_t n;
+
+    if (dot == NULL) return 0;
+    n = strlen(dot);
+    if (n >= sizeof ext) return 0;
+    memcpy(ext, dot, n + 1);
+    for (size_t i = 0; i < n; i++) {
+        ext[i] = (char)tolower((unsigned char)ext[i]);
+    }
+    return strcmp(ext, ".csv") == 0;
+}
+
+static void csvField(FILE *fp, const char *s)
+{
+    fputc('"', fp);
+    if (s != NULL) {
+        for (; *s != '\0'; s++) {
+            if (*s == '"') fputc('"', fp);
+            fputc(*s, fp);
+        }
+    }
+    fputc('"', fp);
+}
+
+/* 列固定为 type,label,index,line,score,text; 文本类数据放 text 列 */
+static void csvTextRow(FILE *fp, const char *type, const char *label,
+                       const char *text)
+{
+    fprintf(fp, "%s,%s,,,,", type, label);
+    csvField(fp, text);
+    fputc('\n', fp);
+}
+
+static void csvMetricRow(FILE *fp, const char *label, double value)
+{
+    fprintf(fp, "metric,%s,,,%.4f,\n", label, value);
+}
+
+int exportResult(const Pair *p, const char *path)
+{
+    SentSets set;
+    CmpResult r;
+    VocabCmp vc;
+    ApproxPairs ap;
+    const Vocab *va;
+    const Vocab *vb;
+    double jw, cs, js, lc, sim;
+    int uniWord, uniSent;
+    int ok;
+    char buf[64];
+
+    if (p == NULL || path == NULL || path[0] == '\0') return 0;
+
+    FILE *fp = fopen(path, "w");
+    if (fp == NULL) return 0;
+
+    va = p->filterStop ? &p->a.content : &p->a.vocab;
+    vb = p->filterStop ? &p->b.content : &p->b.vocab;
+    prepareSentSets(p, &set);
+    r  = cmpSentSet(set.a, set.na, set.b, set.nb);
+    vc = cmpVocab(va, vb);
+    sortIdx(r.onlyA, r.nOnlyA);
+    sortIdx(r.onlyB, r.nOnlyB);
+
+    uniWord = va->cnt + vb->cnt - vc.nCommon;
+    uniSent = set.na + set.nb - r.nMatch;
+    jw = simJaccard(vc.nCommon, va->cnt, vb->cnt);
+    cs = simCosine(va, vb);
+    js = simJaccard(r.nMatch, set.na, set.nb);
+    lc = simLengthCloseness(p->a.stat.wordCnt, p->b.stat.wordCnt);
+    sim = simComposite(jw, cs, js, lc);
+
+    ap.items = NULL;
+    ap.cnt = 0;
+    if (p->approxMode) {
+        ap = findApproxPairs(&p->a.sent, &p->b.sent, p->approxThreshold);
+    }
+
+    if (hasCsvExt(path)) {
+        fprintf(fp, "type,label,index,line,score,text\n");
+        csvTextRow(fp, "meta", "file_a", p->a.doc.path);
+        csvTextRow(fp, "meta", "file_b", p->b.doc.path);
+        csvTextRow(fp, "meta", "filter_stop", p->filterStop ? "on" : "off");
+        csvTextRow(fp, "meta", "approx_mode", p->approxMode ? "on" : "off");
+
+        snprintf(buf, sizeof buf, "%d", p->a.stat.lineCnt);
+        csvTextRow(fp, "stat", "line_count_a", buf);
+        snprintf(buf, sizeof buf, "%d", p->b.stat.lineCnt);
+        csvTextRow(fp, "stat", "line_count_b", buf);
+        snprintf(buf, sizeof buf, "%ld", p->a.stat.wordCnt);
+        csvTextRow(fp, "stat", "word_count_a", buf);
+        snprintf(buf, sizeof buf, "%ld", p->b.stat.wordCnt);
+        csvTextRow(fp, "stat", "word_count_b", buf);
+        snprintf(buf, sizeof buf, "%d", r.nMatch);
+        csvTextRow(fp, "stat", "common_sentences", buf);
+        snprintf(buf, sizeof buf, "%d", r.nOnlyA);
+        csvTextRow(fp, "stat", "only_a_sentences", buf);
+        snprintf(buf, sizeof buf, "%d", r.nOnlyB);
+        csvTextRow(fp, "stat", "only_b_sentences", buf);
+        snprintf(buf, sizeof buf, "%d", vc.nCommon);
+        csvTextRow(fp, "stat", "common_words", buf);
+        snprintf(buf, sizeof buf, "%d", uniWord);
+        csvTextRow(fp, "stat", "union_words", buf);
+        snprintf(buf, sizeof buf, "%d", uniSent);
+        csvTextRow(fp, "stat", "union_sentences", buf);
+
+        csvMetricRow(fp, "word_jaccard", jw);
+        csvMetricRow(fp, "word_cosine", cs);
+        csvMetricRow(fp, "sentence_jaccard", js);
+        csvMetricRow(fp, "length_closeness", lc);
+        csvMetricRow(fp, "composite_similarity", sim);
+        csvTextRow(fp, "meta", "verdict", simVerdict(sim));
+
+        for (int k = 0; k < r.nOnlyA; k++) {
+            const Sentence *s = &p->a.sent.items[r.onlyA[k]];
+            fprintf(fp, "diff_a,sentence,%d,%d,,", s->no, s->line);
+            csvField(fp, s->raw);
+            fputc('\n', fp);
+        }
+        for (int k = 0; k < r.nOnlyB; k++) {
+            const Sentence *s = &p->b.sent.items[r.onlyB[k]];
+            fprintf(fp, "diff_b,sentence,%d,%d,,", s->no, s->line);
+            csvField(fp, s->raw);
+            fputc('\n', fp);
+        }
+        for (int k = 0; k < ap.cnt; k++) {
+            const Sentence *x = &p->a.sent.items[ap.items[k].ai];
+            const Sentence *y = &p->b.sent.items[ap.items[k].bi];
+            size_t need = strlen(x->raw) + strlen(y->raw) + 16;
+            char *joined = (char *)malloc(need);
+            fprintf(fp, "approx,sentence,%d,%d,%.4f,", x->no, y->no,
+                    ap.items[k].score);
+            if (joined != NULL) {
+                snprintf(joined, need, "%s || %s", x->raw, y->raw);
+                csvField(fp, joined);
+                free(joined);
+            } else {
+                csvField(fp, "");
+            }
+            fputc('\n', fp);
+        }
+    } else {
+        fprintf(fp, "TextSim 文本相似度导出结果\n");
+        fprintf(fp, "========================================\n");
+        fprintf(fp, "文章 A: %s\n", p->a.doc.path);
+        fprintf(fp, "文章 B: %s\n", p->b.doc.path);
+        fprintf(fp, "停用词过滤: %s\n", p->filterStop ? "开" : "关");
+        fprintf(fp, "近似句匹配: %s (阈值 %.4f)\n\n",
+                p->approxMode ? "开" : "关", p->approxThreshold);
+
+        fprintf(fp, "[统计]\n");
+        fprintf(fp, "行数: A=%d, B=%d\n",
+                p->a.stat.lineCnt, p->b.stat.lineCnt);
+        fprintf(fp, "单词总数: A=%ld, B=%ld\n",
+                p->a.stat.wordCnt, p->b.stat.wordCnt);
+        fprintf(fp, "句子数: A=%d(去重 %d), B=%d(去重 %d)\n",
+                p->a.sent.cnt, set.na, p->b.sent.cnt, set.nb);
+        fprintf(fp, "共有句子: %d, A 独有: %d, B 独有: %d\n",
+                r.nMatch, r.nOnlyA, r.nOnlyB);
+        fprintf(fp, "共有词: %d, 词并集: %d\n\n", vc.nCommon, uniWord);
+
+        fprintf(fp, "[相似度]\n");
+        fprintf(fp, "词集合 Jaccard : %.4f\n", jw);
+        fprintf(fp, "词频余弦相似度 : %.4f\n", cs);
+        fprintf(fp, "句子集合 Jaccard: %.4f\n", js);
+        fprintf(fp, "篇幅接近度     : %.4f\n", lc);
+        fprintf(fp, "综合相似度     : %.4f\n", sim);
+        fprintf(fp, "判定结论       : %s\n\n", simVerdict(sim));
+
+        fprintf(fp, "[只在 A 中出现的句子] %d 句\n", r.nOnlyA);
+        for (int k = 0; k < r.nOnlyA; k++) {
+            const Sentence *s = &p->a.sent.items[r.onlyA[k]];
+            fprintf(fp, "  %d. 第 %d 句(第 %d 行): %s\n",
+                    k + 1, s->no, s->line, s->raw);
+        }
+        fprintf(fp, "\n[只在 B 中出现的句子] %d 句\n", r.nOnlyB);
+        for (int k = 0; k < r.nOnlyB; k++) {
+            const Sentence *s = &p->b.sent.items[r.onlyB[k]];
+            fprintf(fp, "  %d. 第 %d 句(第 %d 行): %s\n",
+                    k + 1, s->no, s->line, s->raw);
+        }
+
+        if (p->approxMode) {
+            fprintf(fp, "\n[近似句匹配] 阈值 %.4f, 共 %d 对\n",
+                    p->approxThreshold, ap.cnt);
+            for (int k = 0; k < ap.cnt; k++) {
+                const Sentence *x = &p->a.sent.items[ap.items[k].ai];
+                const Sentence *y = &p->b.sent.items[ap.items[k].bi];
+                fprintf(fp, "  %d. Jaccard=%.4f\n",
+                        k + 1, ap.items[k].score);
+                fprintf(fp, "     A 第 %d 句(第 %d 行): %s\n",
+                        x->no, x->line, x->raw);
+                fprintf(fp, "     B 第 %d 句(第 %d 行): %s\n",
+                        y->no, y->line, y->raw);
+            }
+        }
+    }
+
+    ok = !ferror(fp);
+    if (fclose(fp) != 0) ok = 0;
+    freeApproxPairs(&ap);
+    freeVocabCmp(&vc);
+    freeCmpResult(&r);
+    releaseSentSets(&set);
+    return ok;
 }

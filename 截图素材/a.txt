@@ -22,8 +22,9 @@
   平均每句单词数      10.0                      10.0
   最长行(列)          78 (第 14 行)             78 (第 14 行)
 ------------------------------------------------------------------
-  说明: 单词按“连续字母”切分, 词内 ' 与 - 不切断, 不区分大小写,
-        纯数字串不计入单词; 行数与字符数均不含换行符。
+  说明: 单词按“连续字母/数字”切分, 词内 ' 与 - 不切断, 不区分大小写,
+        含字母的数字混合串(如 1960s)算一个词, 纯数字串不计入;
+        行数与字符数均不含换行符。
 
 ==================================================================
   【要求 2】两篇文章重复（共有）的句子
@@ -40,21 +41,21 @@
        This movement is called the water cycle.
   [ 3] A 第  3 句(第  1 行)  =  B 第  3 句(第  1 行)
        The sun heats water in the oceans and lakes, and the water tur...
-  [ 4] A 第  4 句(第  1 行)  =  B 第  4 句(第  1 行)
+  [ 4] A 第  4 句(第  2 行)  =  B 第  4 句(第  2 行)
        This process is called evaporation.
   [ 5] A 第  5 句(第  5 行)  =  B 第  5 句(第  5 行)
        As the vapor rises, it cools down and forms tiny drops.
   [ 6] A 第  6 句(第  5 行)  =  B 第  6 句(第  5 行)
        The drops gather together and form clouds.
-  [ 7] A 第  7 句(第  5 行)  =  B 第  7 句(第  5 行)
+  [ 7] A 第  7 句(第  6 行)  =  B 第  7 句(第  6 行)
        When the drops become heavy enough, they fall back to the grou...
-  [ 8] A 第  8 句(第  5 行)  =  B 第  8 句(第  5 行)
+  [ 8] A 第  8 句(第  7 行)  =  B 第  8 句(第  7 行)
        This is called precipitation.
   [ 9] A 第  9 句(第  9 行)  =  B 第  9 句(第  9 行)
        Some of the water that falls is absorbed by the soil.
   [10] A 第 10 句(第  9 行)  =  B 第 10 句(第  9 行)
        Plants take in this water through their roots and release it b...
-  [11] A 第 11 句(第  9 行)  =  B 第 11 句(第  9 行)
+  [11] A 第 11 句(第 10 行)  =  B 第 11 句(第 10 行)
        This process is called transpiration.
   [12] A 第 12 句(第 13 行)  =  B 第 12 句(第 13 行)
        The rest of the water runs over the ground and flows into rive...

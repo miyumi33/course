@@ -95,7 +95,21 @@ typedef struct {
     Article a;
     Article b;
     int     filterStop;  /* 1 = 词级指标只统计实词 */
+    int     approxMode;  /* 1 = 额外列出近似句对(可选) */
+    double  approxThreshold; /* 近似句的词集合 Jaccard 阈值 */
 } Pair;
+
+/* --------------------- 近似重复句(可选功能) --------------------- */
+typedef struct {
+    int    ai;           /* A 句下标 */
+    int    bi;           /* B 句下标 */
+    double score;        /* 两句词集合的 Jaccard 相似度 */
+} ApproxPair;
+
+typedef struct {
+    ApproxPair *items;
+    int         cnt;
+} ApproxPairs;
 
 /* --------------------------- fileio.c --------------------------- */
 char *dupStr(const char *s);
@@ -120,6 +134,9 @@ CmpResult  cmpSentSet(const KeyRef *a, int na, const KeyRef *b, int nb);
 void       freeCmpResult(CmpResult *r);
 VocabCmp   cmpVocab(const Vocab *a, const Vocab *b);
 void       freeVocabCmp(VocabCmp *c);
+double     keyJaccard(const char *keyA, const char *keyB);
+ApproxPairs findApproxPairs(const SentList *a, const SentList *b, double threshold);
+void       freeApproxPairs(ApproxPairs *ap);
 
 /* ------------------------- similarity.c ------------------------- */
 double      simJaccard(int inter, int sizeA, int sizeB);
@@ -133,5 +150,6 @@ void reportStats(const Pair *p);        /* 要求 1 */
 void reportCommon(const Pair *p);       /* 要求 2 */
 void reportDiff(const Pair *p);         /* 要求 3 */
 void reportSimilarity(const Pair *p);   /* 要求 4 */
+int  exportResult(const Pair *p, const char *path); /* 导出 TXT/CSV */
 
 #endif /* TEXTSIM_COMMON_H */

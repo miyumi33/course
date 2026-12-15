@@ -4,6 +4,7 @@
  *  编译: gcc -std=c17 -Wall -Wextra *.c -o TextSim
  *  运行: TextSim                       (交互式, 默认 data/a1.txt 与 a2.txt)
  *        TextSim a1.txt a2.txt         (命令行直接对比, 跑完退出)
+ *        TextSim a1.txt a2.txt [选项]  (支持 -f / -a / -t / -o, 详见 --help)
  * ===================================================================== */
 #include "common.h"
 #include "ui.h"
@@ -45,6 +46,8 @@ static int buildPair(Pair *p, const char *fileA, const char *fileB)
     buildContentVocab(&p->b.doc, &p->b.content);
 
     p->filterStop = 0;                 /* 默认不过滤，与报告中的结果一致 */
+    p->approxMode = 0;                 /* 默认不开启近似句匹配 */
+    p->approxThreshold = 0.50;         /* 近似句的词集合 Jaccard 阈值 */
 
     splitSentences(&p->a.doc, &p->a.sent);
     splitSentences(&p->b.doc, &p->b.sent);
@@ -55,7 +58,7 @@ static int buildPair(Pair *p, const char *fileA, const char *fileB)
     return 1;
 }
 
-static void showMenu(int filterStop)
+static void showMenu(int filterStop, int approxMode, double approxThreshold)
 {
     printRule('=', 66);
     printf("  功  能  菜  单\n");
@@ -66,8 +69,29 @@ static void showMenu(int filterStop)
     printf("    4. 比较相同之处并计算相似度\n");
     printf("    5. 依次执行 1 - 4  (一键演示)\n");
     printf("    6. 切换停用词过滤        [当前: %s]\n", filterStop ? "开" : "关");
+    printf("    7. 切换近似句匹配        [当前: %s, 阈值 %.2f]\n",
+           approxMode ? "开" : "关", approxThreshold);
+    printf("    8. 导出结果 (TXT / CSV)\n");
     printf("    0. 退出程序\n");
     printRule('=', 66);
+}
+
+static void printUsage(const char *prog)
+{
+    printf("用法:\n");
+    printf("  %s                         交互式菜单\n", prog);
+    printf("  %s 文件A 文件B              批量输出 1 - 4 后退出\n", prog);
+    printf("  %s 文件A 文件B [选项]       批量输出并可选导出\n\n", prog);
+    printf("选项:\n");
+    printf("  -f, --filter         词级指标过滤停用词(句子指标不变)\n");
+    printf("  -a, --approx         额外列出近似句对(不改变默认精确匹配口径)\n");
+    printf("  -t, --threshold X    近似句的词集合 Jaccard 阈值, 0.0-1.0\n");
+    printf("                       (默认 0.50; 使用 -t 会自动开启近似匹配)\n");
+    printf("  -o, --export 文件    导出结果; 后缀 .csv 输出 CSV, 其余输出 TXT\n");
+    printf("  -h, --help           显示本帮助\n\n");
+    printf("示例:\n");
+    printf("  %s data/a1.txt data/a2.txt -a -t 0.5 -o result.csv\n", prog);
+    printf("  %s data/a1.txt data/b1.txt -f -o result.txt\n", prog);
 }
 
 int main(int argc, char *argv[])
@@ -80,6 +104,14 @@ int main(int argc, char *argv[])
     printf("\n");
     printTitle("研讨题目 8 : 文本相似度计算");
     printf("  C语言程序设计(强) 课程研讨报告  |  比较两篇英文文章的相似度\n");
+
+    if (argc >= 2 &&
+        (strcmp(argv[1], "-h") == 0 || strcmp(argv[1], "--help") == 0)) {
+        printf("\n");
+        printUsage(argv[0]);
+        printf("\n");
+        return 0;
+    }
 
     /* ---------------- 取得两个文件名 ---------------- */
     char fileA[256];
@@ -103,10 +135,67 @@ int main(int argc, char *argv[])
         return 1;
     }
 
-    /* 命令行第三个参数 -f / --filter 打开停用词过滤，方便批量对比 */
-    if (argc >= 4 &&
-        (strcmp(argv[3], "-f") == 0 || strcmp(argv[3], "--filter") == 0)) {
-        p.filterStop = 1;
+    /* ---------------- 解析命令行选项 ---------------- */
+    int  exportRequested = 0;
+    char exportPath[512] = "";
+
+    for (int i = 3; i < argc; i++) {
+        if (strcmp(argv[i], "-f") == 0 || strcmp(argv[i], "--filter") == 0) {
+            p.filterStop = 1;
+        } else if (strcmp(argv[i], "-a") == 0 ||
+                   strcmp(argv[i], "--approx") == 0) {
+            p.approxMode = 1;
+        } else if (strcmp(argv[i], "-t") == 0 ||
+                   strcmp(argv[i], "--threshold") == 0) {
+            if (i + 1 >= argc) {
+                printf("  [!] 选项 %s 缺少阈值参数。\n\n", argv[i]);
+                printUsage(argv[0]);
+                freeArticle(&p.a);
+                freeArticle(&p.b);
+                return 2;
+            }
+            const char *arg = argv[++i];
+            char *end = NULL;
+            double v = strtod(arg, &end);
+            while (end != NULL && *end != '\0' &&
+                   isspace((unsigned char)*end)) {
+                end++;
+            }
+            if (end == arg || end == NULL || *end != '\0' ||
+                v < 0.0 || v > 1.0) {
+                printf("  [!] 阈值无效: %s (应为 0.0 - 1.0 的小数)\n\n", arg);
+                printUsage(argv[0]);
+                freeArticle(&p.a);
+                freeArticle(&p.b);
+                return 2;
+            }
+            p.approxThreshold = v;
+            p.approxMode = 1;
+        } else if (strcmp(argv[i], "-o") == 0 ||
+                   strcmp(argv[i], "--export") == 0) {
+            if (i + 1 >= argc) {
+                printf("  [!] 选项 %s 缺少导出文件名。\n\n", argv[i]);
+                printUsage(argv[0]);
+                freeArticle(&p.a);
+                freeArticle(&p.b);
+                return 2;
+            }
+            const char *arg = argv[++i];
+            if (strlen(arg) >= sizeof exportPath) {
+                printf("  [!] 导出路径过长。\n\n");
+                freeArticle(&p.a);
+                freeArticle(&p.b);
+                return 2;
+            }
+            snprintf(exportPath, sizeof exportPath, "%s", arg);
+            exportRequested = 1;
+        } else {
+            printf("  [!] 未知选项: %s\n\n", argv[i]);
+            printUsage(argv[0]);
+            freeArticle(&p.a);
+            freeArticle(&p.b);
+            return 2;
+        }
     }
 
     printf("\n  已读入:\n");
@@ -116,8 +205,15 @@ int main(int argc, char *argv[])
            p.b.doc.path, p.b.doc.lineCnt, p.b.stat.wordCnt, p.b.sent.cnt);
 
     if (p.filterStop) {
-        printf("  停用词过滤: 开 —— 词级指标只统计实词(已排除 %d 个停用词)\n\n",
+        printf("  停用词过滤: 开 —— 词级指标只统计实词(已排除 %d 个停用词)\n",
                stopwordCount());
+    }
+    if (p.approxMode) {
+        printf("  近似句匹配: 开 —— 词集合 Jaccard >= %.4f"
+               " (仅辅助展示，不改变综合相似度口径)\n", p.approxThreshold);
+    }
+    if (p.filterStop || p.approxMode) {
+        printf("\n");
     }
 
     /* ---------------- 命令行模式: 一次跑完 ---------------- */
@@ -126,6 +222,16 @@ int main(int argc, char *argv[])
         reportCommon(&p);
         reportDiff(&p);
         reportSimilarity(&p);
+
+        if (exportRequested) {
+            if (!exportResult(&p, exportPath)) {
+                printf("  [!] 导出失败: %s\n\n", exportPath);
+                freeArticle(&p.a);
+                freeArticle(&p.b);
+                return 1;
+            }
+            printf("  结果已导出: %s\n\n", exportPath);
+        }
 
         freeArticle(&p.a);
         freeArticle(&p.b);
@@ -136,9 +242,9 @@ int main(int argc, char *argv[])
     int running = 1;
 
     while (running) {
-        showMenu(p.filterStop);
+        showMenu(p.filterStop, p.approxMode, p.approxThreshold);
 
-        int choice = promptInt("  请选择 [0-6]: ", 0, 6, 0);
+        int choice = promptInt("  请选择 [0-8]: ", 0, 8, 0);
         printf("\n");
 
         switch (choice) {
@@ -169,6 +275,46 @@ int main(int argc, char *argv[])
             }
             printf("  请重新执行 2 - 4 查看效果。\n\n");
             break;
+        case 7: {
+            p.approxMode = !p.approxMode;
+            printf("  近似句匹配已%s。\n", p.approxMode ? "开启" : "关闭");
+            if (p.approxMode) {
+                char def[32];
+                char input[32];
+                snprintf(def, sizeof def, "%.2f", p.approxThreshold);
+                promptLine("  近似阈值 (0.00 - 1.00): ", input,
+                           (int)sizeof input, def);
+
+                char *end = NULL;
+                double v = strtod(input, &end);
+                while (end != NULL && *end != '\0' &&
+                       isspace((unsigned char)*end)) {
+                    end++;
+                }
+                if (end != input && end != NULL && *end == '\0' &&
+                    v >= 0.0 && v <= 1.0) {
+                    p.approxThreshold = v;
+                } else {
+                    printf("  [!] 阈值无效，沿用 %.2f。\n", p.approxThreshold);
+                }
+                printf("  查找重复句子时会额外列出词集合 Jaccard >= %.2f "
+                       "的近似句。\n", p.approxThreshold);
+                printf("  精确匹配结果和综合相似度口径不变。\n");
+            }
+            printf("  请重新执行 2 或 4 查看效果。\n\n");
+            break;
+        }
+        case 8: {
+            char path[256];
+            promptLine("  导出文件名 (如 result.txt 或 result.csv): ",
+                       path, (int)sizeof path, "result.txt");
+            if (exportResult(&p, path)) {
+                printf("  结果已导出: %s\n\n", path);
+            } else {
+                printf("  [!] 导出失败: %s\n\n", path);
+            }
+            break;
+        }
         case 0:
         default:
             running = 0;

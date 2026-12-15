@@ -114,10 +114,20 @@ static void trimInPlace(char *s)
     }
 }
 
-/* 把 [s, s+len) 作为一个句子追加到 sl */
-static int pushSentence(SentList *sl, const char *s, int len, int line)
+/* 把 [s, s+len) 作为一个句子追加到 sl; lineMap 给出每个字符的来源行号 */
+static int pushSentence(SentList *sl, const char *s, int len,
+                        const int *lineMap)
 {
     if (len <= 0) return 0;
+
+    /* 跨行拼接时, 句子前面可能残留上一行句末后的空白。
+     * 真正的起始行应取第一个非空白字符所在行, 而不是空白所在行。 */
+    int off = 0;
+    while (off < len && isspace((unsigned char)s[off])) off++;
+    if (off >= len) return 0;
+    int line = (lineMap != NULL) ? lineMap[off] : 1;
+    s   += off;
+    len -= off;
 
     char *raw = (char *)malloc((size_t)len + 1);
     if (raw == NULL) return 0;
@@ -167,12 +177,14 @@ static int pushSentence(SentList *sl, const char *s, int len, int line)
  * 如果只在一行内断句, "The quick brown\nfox jumps." 会被当成两个句子,
  * 后面比较重复句就会出错。所以这里用一个 carry 缓冲:
  * 一行读完若末尾没有句末符, 就把残余部分留到下一行拼起来再判断。
+ * 为了在拼接后仍能显示每句真正的起始行, carry 同时保存
+ * 每个字符来自第几行的映射 lineMap。
  * 空行视为段落的结束, 会把 carry 强行收尾。
  * ------------------------------------------------------------------ */
 void splitSentences(const Doc *d, SentList *sl)
 {
     char *carry = NULL;         /* 上一行没说完的部分 */
-    int   carryLine = 0;        /* carry 是从第几行开始的 */
+    int  *carryLines = NULL;    /* carry 中每个字符的来源行号 */
 
     sl->items = NULL;
     sl->cnt   = 0;
@@ -188,30 +200,52 @@ void splitSentences(const Doc *d, SentList *sl)
         }
         if (blank) {
             if (carry != NULL) {
-                pushSentence(sl, carry, (int)strlen(carry), carryLine);
+                pushSentence(sl, carry, (int)strlen(carry), carryLines);
                 free(carry);
+                free(carryLines);
                 carry = NULL;
+                carryLines = NULL;
             }
             continue;
         }
 
         /* ---- 接上上一行的残余 ---- */
-        char *buf;
-        int   lineNo;
+        size_t clen = (carry != NULL) ? strlen(carry) : 0;
+        size_t llen = strlen(line);
+        size_t n = clen + ((carry != NULL) ? 1 : 0) + llen;
+        char *buf = (char *)malloc(n + 1);
+        int  *lineMap = (int *)malloc(sizeof(int) * ((n > 0) ? n : 1));
+
+        if (buf == NULL || lineMap == NULL) {
+            free(buf);
+            free(lineMap);
+            free(carry);
+            free(carryLines);
+            carry = NULL;
+            carryLines = NULL;
+            continue;
+        }
 
         if (carry != NULL) {
-            size_t n = strlen(carry) + strlen(line) + 2;
-            buf = (char *)malloc(n);
-            if (buf == NULL) { free(carry); carry = NULL; continue; }
-            snprintf(buf, n, "%s %s", carry, line);
+            memcpy(buf, carry, clen);
+            memcpy(lineMap, carryLines, sizeof(int) * clen);
+            buf[clen] = ' ';
+            lineMap[clen] = carryLines[clen - 1];
+            memcpy(buf + clen + 1, line, llen);
+            for (size_t k = 0; k < llen; k++) {
+                lineMap[clen + 1 + k] = li + 1;
+            }
             free(carry);
+            free(carryLines);
             carry = NULL;
-            lineNo = carryLine;
+            carryLines = NULL;
         } else {
-            buf = dupStr(line);
-            if (buf == NULL) continue;
-            lineNo = li + 1;
+            memcpy(buf, line, llen);
+            for (size_t k = 0; k < llen; k++) {
+                lineMap[k] = li + 1;
+            }
         }
+        buf[n] = '\0';
 
         /* ---- 在本行(含拼接部分)里断句 ---- */
         int len = (int)strlen(buf);
@@ -227,7 +261,7 @@ void splitSentences(const Doc *d, SentList *sl)
                     j++;
                 }
 
-                pushSentence(sl, buf + start, j - start, lineNo);
+                pushSentence(sl, buf + start, j - start, lineMap + start);
                 start = j;
                 i = j;
             } else {
@@ -236,15 +270,28 @@ void splitSentences(const Doc *d, SentList *sl)
         }
 
         if (start < len) {                  /* 末尾没说完, 留到下一行 */
-            carry = dupStr(buf + start);
-            carryLine = lineNo;
+            size_t remain = (size_t)(len - start);
+            char *nc = (char *)malloc(remain + 1);
+            int  *nl = (int *)malloc(sizeof(int) * remain);
+            if (nc != NULL && nl != NULL) {
+                memcpy(nc, buf + start, remain);
+                nc[remain] = '\0';
+                memcpy(nl, lineMap + start, sizeof(int) * remain);
+                carry = nc;
+                carryLines = nl;
+            } else {
+                free(nc);
+                free(nl);
+            }
         }
         free(buf);
+        free(lineMap);
     }
 
     if (carry != NULL) {                    /* 文件最后还有残留 */
-        pushSentence(sl, carry, (int)strlen(carry), carryLine);
+        pushSentence(sl, carry, (int)strlen(carry), carryLines);
         free(carry);
+        free(carryLines);
     }
 }
 
